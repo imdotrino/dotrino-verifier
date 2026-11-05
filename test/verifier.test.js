@@ -44,6 +44,10 @@ test('handle normalizado y URL derivada (liga URL↔handle)', async () => {
   assert.deepStrictEqual(proofUrls('web', 'alice.com'), ['https://alice.com/.well-known/dotrino.txt'])
   assert.ok(proofUrls('github', 'foo')[0].includes('raw.githubusercontent.com/foo/foo/'))
   assert.strictEqual(isSupportedService('x'), false) // X aún no
+  // Lo que hereda cualquier objeto no es un servicio.
+  assert.strictEqual(isSupportedService('toString'), false)
+  // El directorio no tiene prueba que bajar: lista vacía, no un TypeError.
+  assert.deepStrictEqual(proofUrls('directory', 'maria@empresa.com'), [])
 })
 
 test('rechaza prueba ausente / handle distinto / otra identidad / firma alterada', async () => {
