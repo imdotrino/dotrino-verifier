@@ -53,10 +53,13 @@ const ok = (await verifyVerification(att)).ok
 - `signVerification({ verifierKey, verifierPubkey, sub, service, handle, reveal?, ttlMs?, proofUrl?, aud?, claim?, claims? })` → atestación `op:'verify'`
 - `verifyVerification(att, { audience? })` → `{ ok, reason? }` (`reason`: `bad-shape`, `no-audience`, `wrong-audience`, `expired` o `bad-verifier-signature`)
 - `proofUrls(service, handle)`, `normHandle(service, handle)`, `isSupportedService(service)`, `SERVICES`
+- `makeChallengeCode()` → `'DT-7K2QXM'`: código de un solo uso para verificar por un canal donde el usuario escribe (el chat de un directo). Sin `0/O`, `1/I/L` ni `U`.
+- `findChallengeCode(text)` → el código en mayúsculas, o `null`.
 - `verifyDnsTxt({ domain, expected, resolveTxt? })` → `{ ok, reason? }`: ¿el dominio publica ese registro TXT? (`reason`: `no-record` o `dns-error:<código>`). Lo usa [`dotrino-names`](https://github.com/imdotrino/dotrino-names) para que un dominio real solo lo tenga su dueño.
 
 Servicios: **`web`** (dominio, prueba en `/.well-known/dotrino.txt`), **`github`** (README del
-repo de perfil) y **`directory`** (el directorio de una empresa). X/LinkedIn requieren
+repo de perfil), **`directory`** (el directorio de una empresa) y **`tiktok`** (código dicho en
+el chat de un directo). X/LinkedIn requieren
 login/scraping → más adelante.
 
 ### `directory` no funciona como los otros dos, y conviene ver por qué
@@ -68,6 +71,19 @@ esa conversación. De ahí las tres diferencias: no tiene `urls`, su atestación
 `claim: 'member'` (pertenencia) en vez de `controls`, y lleva `claims` con lo que la
 aplicación necesita para decidir (`upn`, `groups`). Lo usa
 [`dotrino-ad-integration`](https://github.com/imdotrino/dotrino-ad-integration).
+
+### `tiktok`: un código en el chat del directo
+
+TikTok no deja leer un perfil sin scraping, así que no hay prueba pública que bajar. Lo que prueba
+el control es que **solo el dueño de una cuenta puede comentar con ella**. El verificador (el
+agente que lee el directo, `dotrino-tiktok-live`) le da al usuario un código
+(`makeChallengeCode`) por un mensaje sellado; el usuario lo escribe en el chat; el agente lo ve
+(`findChallengeCode`) con el `userId` de quien lo escribió y firma el enlace. El handle es el
+**`userId` numérico**, que no cambia al cambiar el nombre de usuario.
+
+El enlace cuenta↔perfil lo guarda **el verificador**, no el registro: en el registro va solo
+«verificado en TikTok» (`verify` de `@dotrino/reputation` ≥ 0.13.0, sin handle), y se deshace con
+`unverify`, que firma el verificado o el verificador.
 
 ### El destinatario (`aud`)
 

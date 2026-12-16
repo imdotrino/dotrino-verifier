@@ -153,3 +153,21 @@ test('verifyDnsTxt: encuentra el registro, aunque venga partido, y distingue «n
   assert.deepEqual(await verifyDnsTxt({ domain: 'empresa.com', expected, resolveTxt: failing }), { ok: false, reason: 'dns-error:ENOTFOUND' })
   await assert.rejects(verifyDnsTxt({ domain: 'Empresa com', expected, resolveTxt: dns([]) }))
 })
+
+// ----- TikTok: código en el chat del directo, y deshacer el enlace -----
+
+test('tiktok: el handle es el userId numérico y no hay prueba que bajar', async () => {
+  const { isSupportedService } = await import('../src/index.js')
+  assert.strictEqual(isSupportedService('tiktok'), true)
+  assert.deepStrictEqual(proofUrls('tiktok', '6812345678901234567'), [])
+  assert.strictEqual(normHandle('tiktok', ' 6812345678901234567 '), '6812345678901234567')
+})
+
+test('código de reto: formato, sin caracteres confundibles, y se encuentra en un comentario', async () => {
+  const { makeChallengeCode, findChallengeCode } = await import('../src/index.js')
+  for (let i = 0; i < 200; i++) assert.match(makeChallengeCode(), /^DT-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/)
+  assert.strictEqual(findChallengeCode('hola! dt-7k2qxm 🎉'), 'DT-7K2QXM')
+  assert.strictEqual(findChallengeCode('DT-7K2QX'), null, 'corto')
+  assert.strictEqual(findChallengeCode('DT-7K2QXO'), null, 'O no está en el alfabeto')
+  assert.strictEqual(findChallengeCode(null), null)
+})

@@ -24,7 +24,7 @@
 import { signWithDevice, verifyDeviceSig, pubkeyId } from '@dotrino/identity/capabilities'
 
 /**
- * @typedef {'directory' | 'web' | 'github'} ServiceName
+ * @typedef {'directory' | 'web' | 'github' | 'tiktok'} ServiceName
  *
  * @typedef {object} Service
  * @property {string} label
@@ -100,6 +100,21 @@ export const SERVICES = {
     label: 'Sitio web',
     norm: (h) => String(h || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
     urls: (h) => [`https://${h}/.well-known/dotrino.txt`]
+  },
+  /**
+   * TIKTOK, por un código dicho en el chat de un directo.
+   *
+   * Como `directory`, no hay prueba pública que bajar: TikTok no deja leer un perfil sin
+   * scraping. Lo que prueba el control es que solo el dueño de la cuenta puede comentar con
+   * ella. El verificador (el agente que lee el directo) da al usuario un código
+   * (`makeChallengeCode`), el usuario lo escribe en el chat, y el agente firma lo que vio.
+   *
+   * El handle es el `userId` NUMÉRICO de TikTok, no el nombre de usuario: ese se cambia y el `userId` no.
+   */
+  tiktok: {
+    label: 'TikTok',
+    norm: (h) => String(h ?? '').trim(),
+    urls: null
   },
   github: {
     label: 'GitHub',
@@ -250,6 +265,40 @@ export async function verifyVerification (att, { audience = null, now = Date.now
   const { sig, ...body } = att
   const ok = await verifyDeviceSig({ publickey: att.iss, data: body, signature: sig })
   return ok ? { ok: true } : { ok: false, reason: 'bad-verifier-signature' }
+}
+
+// ----- código de reto (verificar por un canal donde el usuario escribe) -----
+
+// Sin 0/O, 1/I/L ni U: se dicta y se escribe en un chat sin confundirse.
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ'
+const CODE_RE = /\bDT-([23456789ABCDEFGHJKMNPQRSTVWXYZ]{6})\b/i
+
+/**
+ * Un código de un solo uso para verificar por un canal donde el usuario escribe (el chat de
+ * un directo). Lo genera el verificador, se lo da al usuario por un canal propio (sellado) y
+ * espera verlo en el otro. 30^6 ≈ 729 millones de combinaciones.
+ * @returns {string}  p. ej. `DT-7K2QXM`
+ */
+export function makeChallengeCode () {
+  let out = ''
+  while (out.length < 6) {
+    // 240 = 8 × 30: lo que pasa de ahí se descarta para que ninguna letra salga más que otra.
+    for (const b of crypto.getRandomValues(new Uint8Array(8))) {
+      if (b < 240 && out.length < 6) out += CODE_ALPHABET[b % CODE_ALPHABET.length]
+    }
+  }
+  return 'DT-' + out
+}
+
+/**
+ * Busca un código de reto en un texto (un comentario). Devuelve el código en mayúsculas o `null`.
+ * @param {unknown} text
+ * @returns {string | null}
+ */
+export function findChallengeCode (text) {
+  if (typeof text !== 'string') return null
+  const m = text.match(CODE_RE)
+  return m ? 'DT-' + m[1].toUpperCase() : null
 }
 
 // ----- prueba de dominio por DNS (registro TXT) -----
